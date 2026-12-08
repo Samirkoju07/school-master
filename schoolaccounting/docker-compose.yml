@@ -1,0 +1,64 @@
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-schoolaccounting}
+      POSTGRES_USER: ${POSTGRES_USER:-schoolapp}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+
+  api:
+    build:
+      context: ./backend
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL in .env}
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
+      FRONTEND_ORIGIN: ${FRONTEND_ORIGIN:-http://localhost:3000}
+      TENANT_DATABASE_URL_TEMPLATE: ${TENANT_DATABASE_URL_TEMPLATE:?Set TENANT_DATABASE_URL_TEMPLATE in .env}
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  tenant-worker:
+    build:
+      context: ./backend
+    command: ["sh", "-c", "while true; do python -m app.modules.platform.worker --once; sleep 60; done"]
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL in .env}
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
+      TENANT_PROVISIONER_DATABASE_URL: ${TENANT_PROVISIONER_DATABASE_URL:?Set TENANT_PROVISIONER_DATABASE_URL in .env}
+      TENANT_BACKUP_DIRECTORY: /var/lib/school-accounting-backups
+    volumes:
+      - tenant_backups:/var/lib/school-accounting-backups
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  web:
+    build:
+      context: ./frontend
+    environment:
+      BACKEND_API_URL: http://api:8000
+    ports:
+      - "3000:3000"
+    depends_on:
+      api:
+        condition: service_started
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+  tenant_backups:

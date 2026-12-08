@@ -1,0 +1,4 @@
+cd /app
+alembic downgrade base
+alembic upgrade head
+python seed_all.py

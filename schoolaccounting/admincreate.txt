@@ -1,0 +1,2 @@
+python admin.py create-superadmin --email sumit.kharbuja@gmail.com --name "Sumit Kharbuja" --password "YourPassword123!"
+python admin.py create-superadmin --email sumit.kharbuja@gmail.com --password "sumit123@123!"

@@ -1,0 +1,2 @@
+1. Flutter needs to download all the packages we specified in the pubspec.yaml file (like Riverpod, GoRouter, etc.).
+command - flutter pub get
